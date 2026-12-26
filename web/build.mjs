@@ -17,8 +17,19 @@ writeFileSync(here('dist/timeline.js'), script.exec(page)[1]);
 writeFileSync(here('dist/index.html'), page
   .replace(style, () => '<link rel="stylesheet" href="timeline.css"><link rel="stylesheet" href="page.css">')
   .replace(script, () => '<script type="module" src="records.js"></script><script type="module" src="timeline.js"></script><script type="module" src="page.js"></script>')
-  .replace('<title>Timeline</title>', '<title>googlocal: an example timeline</title><meta name="description" content="One night sky of an invented person\'s Google history, made with googlocal.">'));
+  .replace('<title>Timeline</title>', '<title>googlocal: an example timeline</title><meta name="description" content="One night sky of an invented person\'s Google history, made with googlocal.">'
+    + '<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%274%27 fill=%27%23101428%27/%3E%3Cpath d=%27M8 2l1.4 4.6L14 8l-4.6 1.4L8 14l-1.4-4.6L2 8l4.6-1.4z%27 fill=%27%23ffe9a8%27/%3E%3C/svg%3E">'));
 writeFileSync(here('dist/site.js'), `export default ${JSON.stringify({ server: site.server })};\n`);
 for (const name of ['records.json', 'records.js', 'page.js', 'page.css', 'wikiware']) cpSync(here(name), here(`dist/${name}`), { recursive: true, filter: (file) => !file.endsWith('.d.ts') });
 cpSync(here('site.json'), here('functions/site.json'));
+
+// What the prompt box knows about the records from the start: a line for each, without the long texts and the kinds that are only numbers or addresses.
+const { streams, records } = JSON.parse(readFileSync(here('records.json'), 'utf8'));
+const skipped = ['location', 'fit', 'chrome', 'playlist'];
+const lines = records.filter(([stream]) => !skipped.includes(streams[stream].id)).sort((a, b) => a[1] - b[1]).map(([stream, time, title, text]) => {
+  const { id, one } = streams[stream];
+  const about = id === 'photo' ? text : id === 'chat' ? `${title}: ${text}` : title;
+  return `${new Date(time).toISOString().slice(0, 10)} ${one}: ${about.replace(/\s+/g, ' ').trim()}`;
+});
+writeFileSync(here('functions/records.txt'), `${lines.join('\n')}\n`);
 console.log('web/dist is ready');

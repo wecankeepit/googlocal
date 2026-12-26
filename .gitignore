@@ -6,4 +6,5 @@ sample-data/
 node_modules/
 web/dist/
 web/functions/site.json
+web/functions/records.txt
 .env

@@ -1,5 +1,9 @@
-/** Settings of the shared prompt box. What differs per host is in ../site.json, which the build copies here. */
+/** Settings of the shared prompt box. What differs per host is in ../site.json, which the build copies here; the build also writes records.txt, a line for each record. */
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
 const site = require('./site.json');
+
+const records = readFileSync(join(__dirname, 'records.txt'), 'utf8').trim();
 
 module.exports = {
   site: {
@@ -33,7 +37,11 @@ How the page works: every dated record is a star, and its color says what kind i
 each moment has one fixed place in it; zooming in magnifies. Pointing at a star names it, a click opens the record in a panel at the right. The bar below the sky \
 says what is in view and has: Frame (drag a box to fly there), Move (drag the sky), zoom out, the zoom slider, zoom in, Back, Home, and Kinds (choose which kinds \
 shine). With the keyboard: plus and minus zoom, arrows move, comma and period step from star to star, Enter opens the one nearest the middle. \
-You can't move the sky or open a record yourself; say how the visitor does it. All records are in web/records.json: [stream number, wall-clock milliseconds, title, text].`,
+You can't move the sky or open a record yourself; say how the visitor does it. 
+
+Sam Example's records on this page, a line for each; location points, step counts, visited web pages and playlist videos are left out. The full records, \
+these included, are in web/records.json: [stream number, wall-clock milliseconds, title, text].
+${records}`,
     look: 'The sky and its stars are a canvas (#map, #over in #stage), which style rules can only filter as a whole. The bar (#bar), its buttons and the panels (.sheet) \
 take their colors from variables on :root: --night, --panel, --ink, --dim, --line, --wash, --head, --accent.',
   },

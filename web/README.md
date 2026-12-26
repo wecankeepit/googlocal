@@ -11,7 +11,7 @@ about the site or change how it looks, in their own browser.
 | `build.mjs` | puts the site together in `dist/`. It needs only Node.js |
 | `site.json` | the address of your site and of its prompt-box function; empty here, and then there is no prompt box |
 | `wikiware/`, `functions/wikiware/` | the prompt box |
-| `functions/wikiware.settings.js` | what the prompt box knows about the site |
+| `functions/wikiware.settings.js` | what the prompt box knows about the site. `build.mjs` adds a line for each record, in `functions/records.txt` |
 
 **Never put your own archive online this way.** Whoever opens the page can read every record in `records.json`.
 
