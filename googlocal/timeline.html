@@ -1,0 +1,327 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><meta name="color-scheme" content="dark"><title>Timeline</title>
+<style nonce="__NONCE__">
+:root{--night:#04050a;--panel:#0d1018;--ink:#d9dff0;--dim:#97a1b8;--line:#252b3a;--wash:#181d2a;--head:#fff;--accent:#ffc27a}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var(--ink);font:14px/1.4 system-ui,sans-serif;overscroll-behavior:none}
+body{display:flex;flex-direction:column;height:100dvh}
+#stage{position:relative;flex:1;min-height:0;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
+#stage.move{cursor:grab}#stage.drag{cursor:grabbing}#stage.star{cursor:pointer}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#stage:focus-visible{outline:1px solid var(--accent);outline-offset:-1px}
+#bar{display:flex;align-items:center;gap:8px;padding:6px 10px calc(6px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--panel)}
+#say{flex:1;min-width:0;overflow:hidden}#say b,#say span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.4em}
+#say b{color:var(--head)}#say span{color:var(--dim);font-size:13px}
+button{font:inherit;color:inherit;background:var(--wash);border:1px solid var(--line);border-radius:8px;min-width:40px;height:40px;padding:0 12px;cursor:pointer}
+button:hover{border-color:var(--dim)}button:disabled{opacity:.4;cursor:default}button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.pair{display:flex}.pair button{border-radius:0}.pair button:first-child{border-radius:8px 0 0 8px;border-right:0}.pair button:last-child{border-radius:0 8px 8px 0}.pair [aria-pressed=true]{background:var(--ink);color:var(--night)}
+input[type=range]{width:150px;accent-color:var(--accent)}
+.sheet{position:absolute;right:0;top:0;bottom:0;width:min(380px,100%);background:#0d1018f2;border-left:1px solid var(--line);display:flex;flex-direction:column;cursor:default;user-select:text;-webkit-user-select:text;touch-action:auto}
+.sheet[hidden]{display:none}.sheet header{padding:12px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:start}
+.sheet header div{flex:1;min-width:0}.sheet h2{font-size:16px;margin:0;color:var(--head)}.sheet header p{margin:2px 0 0;color:var(--dim);font-size:13px}
+.sheet .body{overflow:auto;flex:1;overscroll-behavior:contain;padding:0 12px 16px}.sheet footer{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}.sheet footer button{flex:1}
+article{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}article h3{font-size:16px;line-height:1.3;margin:2px 0;color:var(--head)}h4{margin:16px 0 4px;font-size:13px;font-weight:600;color:var(--dim)}
+article small,.note{color:var(--dim);font-size:13px}article p{margin:6px 0;white-space:pre-wrap;max-height:14em;overflow:hidden}article p.open{max-height:none}
+article a,article button{font-size:13px}article button{height:30px;min-width:0;margin-right:8px}a{color:#a9c8ff}
+.near{display:block;width:100%;height:auto;min-height:40px;padding:6px 8px;text-align:left;background:none;border-color:transparent;overflow-wrap:anywhere}.near small{color:var(--dim);display:block}.near:hover{background:var(--wash)}
+label.kind{display:flex;gap:10px;align-items:center;min-height:40px;border-bottom:1px solid var(--line)}label.kind span{flex:1}label.kind input{width:18px;height:18px;accent-color:var(--accent)}label.kind i{width:8px;height:8px;border-radius:50%}
+.row{display:flex;gap:8px;margin:10px 0}
+@media(max-width:760px){.sheet{top:auto;width:100%;height:60%;border-left:0;border-top:1px solid var(--line)}input[type=range]{display:none}#bar{flex-wrap:wrap;gap:6px}#say{flex-basis:100%}button{padding:0 11px}#bar{gap:6px 4px;padding-left:6px;padding-right:6px}#bar>button,#bar>.pair{flex:1 0 auto}.pair button{flex:1}#bar button{min-width:32px;padding:0 5px;font-size:13px}}
+</style></head><body>
+<div id="stage" tabindex="0" role="application" aria-label="A night sky of time, where every record is a star. Plus and minus change the scope, arrow keys move, comma and period step to the earlier and later star, Enter opens the star nearest the middle, H goes home, Backspace goes back.">
+<canvas id="map"></canvas><canvas id="over"></canvas>
+<section class="sheet" id="panel" hidden aria-label="Star"></section>
+<section class="sheet" id="kinds" hidden aria-label="Kinds of data"></section></div>
+<div id="bar"><div id="say" aria-live="polite"><b>Loading your timeline…</b><span></span></div>
+<div class="pair" role="group" aria-label="What dragging does"><button id="frame" title="Drag across the sky to outline a part of it and fly there">Frame</button><button id="move" title="Drag to move the sky. Holding the space bar does the same.">Move</button></div>
+<button id="out" aria-label="Zoom out">−</button><input id="zoom" type="range" min="0" max="28" step="0.01" aria-label="Scope"><button id="in" aria-label="Zoom in">+</button>
+<button id="back" disabled>Back</button><button id="home">Home</button><button id="pick">Kinds</button></div>
+<script type="module" nonce="__NONCE__">
+const $=i=>document.getElementById(i), stage=$("stage"), map=$("map"), over=$("over");
+// ---------------------------------------------------------------- time
+// Every time is a double of wall-clock milliseconds since 1970.
+const S=1e3, MIN=60*S, HOUR=60*MIN, DAY=24*HOUR, YR=365.2425*DAY, BANG=-13.787e9*YR, END=1e100*YR, NEAR=2e5;
+const pad=n=>String(n).padStart(2,"0"), trim=x=>(+x.toFixed(1)).toLocaleString("en-US");
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], WD=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const sup=n=>[...String(n)].map(c=>"⁰¹²³⁴⁵⁶⁷⁸⁹"[c]||c).join("");
+function count(n){                                 // a number of years, in words
+  if(n>=1e15)return "10"+sup(Math.round(Math.log10(n)));
+  for(const[u,s]of[[1e12,"trillion"],[1e9,"billion"],[1e6,"million"]])if(n>=u)return trim(n/u)+" "+s; return Math.round(n<1e4?n:+n.toPrecision(2)).toLocaleString("en-US")}
+function length(ms){                               // how long, roughly, as people say it
+  for(const[u,w]of[[YR,"year"],[YR/12,"month"],[DAY,"day"],[HOUR,"hour"],[MIN,"minute"],[S,"second"]])if(ms>=1.5*u||u===S){const n=ms/u,s=u===YR?count(n):String(Math.max(1,Math.round(n)));return `${s} ${w}${s==="1"?"":"s"}`}}
+const yname=y=>y>0?String(y):(1-y).toLocaleString("en-US")+" BC";
+const clock=(ms,s)=>{const d=new Date(ms);return pad(d.getUTCHours())+":"+pad(d.getUTCMinutes())+(s?":"+pad(d.getUTCSeconds()):"")};
+const longDay=ms=>{const d=new Date(ms);return `${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${yname(d.getUTCFullYear())}`};
+function when(ms,span){                            // a moment, no finer than a view of this span can tell
+  const y=ms/YR; if(Math.abs(y)>NEAR/20||span>2e4*YR){const a=Math.abs(y);return a<1e4?"our own time":`${count(a)} years ${y<0?"ago":"from now"}`}
+  const d=new Date(ms); if(span>12*YR)return yname(d.getUTCFullYear()); if(span>YR)return MONTHS[d.getUTCMonth()]+" "+yname(d.getUTCFullYear());
+  return span>4*DAY?longDay(ms):longDay(ms)+", "+clock(ms,span<10*MIN)}
+// ---------------------------------------------------------------- the sky
+// One square holds all of time. A Hilbert curve runs through it, so every moment
+// has one fixed place, moments close in time lie close together, and zooming only
+// ever magnifies. 2^ORDER places a side. The patch from 1751 to 2308 gives every
+// millisecond its own place; beyond it time is squeezed, logarithmically in the
+// end, so that the Big Bang and 10^100 years from now are in the same sky.
+const ORDER=33, SIDE=2**ORDER, WO=22, WIN=2**(2*WO), SPAN=2**WO, T0=Date.UTC(1995,0,1)-3*2**40-2**42;
+// Corner k of a square, seen in one of four orientations (a Klein group, so turning is xor).
+const BX=[0,0,1,1],BY=[0,1,1,0],TURN=[1,0,0,2], CX=[],CY=[],DIGIT=[];
+for(let s=0;s<4;s++){CX[s]=[];CY[s]=[];DIGIT[s]=[];for(let q=0;q<4;q++){let x=BX[q],y=BY[q];if(s&1)[x,y]=[y,x];if(s&2)[x,y]=[1-y,1-x];CX[s][q]=x;CY[s][q]=y;DIGIT[s][x*2+y]=q}}
+// The patch sits a third of the way across and a sixth of the way down.
+const BEND=.3, TOP=ORDER-WO, PX=Math.floor(2**TOP/3)*SPAN, PY=Math.floor(2**TOP/6)*SPAN;
+let PU=0, PS=0; for(let i=1,x=PX/SIDE,y=PY/SIDE;i<=TOP;i++){x*=2;y*=2;const a=x>=1?1:0,b=y>=1?1:0;x-=a;y-=b;const q=DIGIT[PS][a*2+b];PU+=q*4**-i;PS^=TURN[q]}
+const PW=4**-TOP, squeeze=(room,d)=>{let a=1e-9,b=1;for(let i=0;i<200;i++){const m=(a+b)/2;m*Math.log1p(d*PW/m)<room?a=m:b=m}return(a+b)/2};
+const AF=squeeze(1-PU-PW,(END-T0-WIN)/WIN), AP=squeeze(PU,(T0-BANG)/WIN);
+const toU=t=>{const d=(t-T0)/WIN;return d<0?PU-AP*Math.log1p(-d*PW/AP):d<=1?PU+d*PW:PU+PW+AF*Math.log1p((d-1)*PW/AF)};
+const fromU=u=>u<PU?T0-WIN*AP/PW*Math.expm1((PU-u)/AP):u<=PU+PW?T0+(u-PU)/PW*WIN:T0+WIN+WIN*AF/PW*Math.expm1((u-PU-PW)/AF);
+// Seen bare, the curve's squares would show. So the sky is rippled, at every scale at once: sideways
+// by a wave of the height, then up by a wave of the new side. Such slides never tear or fold, keep
+// every area, and run backward exactly.
+const RIPPLES=[];for(let s=2**(WO+1),k=1;s>24;s/=2.17,k++)RIPPLES.push({s,far:s*BEND/(2*Math.PI),per:1/s,a:k*.6180339887%1,b:k*.7548776662%1});
+const WAVE=Float64Array.from({length:8193},(_,i)=>Math.sin(i*Math.PI/4096)), wave=u=>{u=(u-Math.floor(u))*8192;const i=u|0;return WAVE[i]+(WAVE[i+1]-WAVE[i])*(u-i)};
+let fine=RIPPLES.length;                           // ripples finer than a pixel are not worth the work
+const P=[0,0];                                     // where place(), ripple() and level() leave their answer
+function ripple(x,y){for(let i=0;i<fine;i++){const r=RIPPLES[i];x+=r.far*wave(y*r.per+r.a);y+=r.far*wave(x*r.per+r.b)}P[0]=x;P[1]=y;return P}
+function level(x,y){for(let i=fine-1;i>=0;i--){const r=RIPPLES[i];y-=r.far*wave(x*r.per+r.b);x-=r.far*wave(y*r.per+r.a)}P[0]=x;P[1]=y;return P}
+function place(t){
+  const d=t-T0; if(d>=0&&d<WIN){let s=PS,x=0,y=0,hi=Math.floor(d/SPAN),lo=Math.floor(d)-hi*SPAN;
+    for(const w of[hi,lo])for(let b=WO-2;b>=0;b-=2){const q=w>>b&3;x=x*2+CX[s][q];y=y*2+CY[s][q];s^=TURN[q]}
+    return ripple(PX+x+.5,PY+y+.5)}
+  let u=Math.min(1-2**-53,Math.max(0,toU(t))),s=0,x=0,y=0,h=SIDE;for(let i=0;i<26;i++){u*=4;const q=Math.floor(u);u-=q;h/=2;x+=CX[s][q]*h;y+=CY[s][q]*h;s^=TURN[q]}
+  ripple(x+h/2,y+h/2);P[0]=Math.max(0,Math.min(SIDE,P[0]));P[1]=Math.max(0,Math.min(SIDE,P[1]));return P}
+const exact=f=>{const k=fine;fine=RIPPLES.length;const v=f();fine=k;return v};   // with every ripple, for a place that will be magnified
+function timeAt(X,Y){[X,Y]=level(X,Y);
+  X=Math.max(0,Math.min(SIDE-1,X));Y=Math.max(0,Math.min(SIDE-1,Y));let x=Math.floor(X)-PX,y=Math.floor(Y)-PY;
+  if(x>=0&&y>=0&&x<SPAN&&y<SPAN){let s=PS,n=0;for(let b=WO-1;b>=0;b--){const q=DIGIT[s][(x>>b&1)*2+(y>>b&1)];n=n*4+q;s^=TURN[q]}return T0+n}
+  let s=0,u=0,a=X/SIDE,b=Y/SIDE;for(let i=1;i<=26;i++){a*=2;b*=2;const p=a>=1?1:0,r=b>=1?1:0;a-=p;b-=r;const q=DIGIT[s][p*2+r];u+=q*4**-i;s^=TURN[q]}return fromU(u)}
+const ZMAX=28, spanOf=(z,ms)=>{if(z<=.02)return END-BANG;const w=2**(2*(ORDER-z));if(w<=WIN)return w;const a=4**-z/2,u=toU(ms);return fromU(Math.min(1,u+a))-fromU(Math.max(0,u-a))};
+// ---------------------------------------------------------------- data
+// Each star is one number: its place on the patch times SB, plus its stream.
+const SB=64, TINT={"Email":"#dbe6ff","Photos and videos":"#ffd2a6","Files":"#c9ecd9","Searches and activity":"#fff1d0","Web browsing":"#ffe08f","Places and travel":"#ffab7a","Location points":"#7f9be0","Texts, calls and chats":"#9cc2ff","Calendar, contacts and notes":"#e2c2ff","YouTube":"#ff9486","Home":"#93dbe8","Health and fitness":"#b792dc","Apps and purchases":"#f4f4ff"};
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+let streams=[], off=new Set(), meta=null, home=0, stars=new Float64Array(0), rank=new Uint8Array(0), top64=new Uint8Array(0), strays=0;
+const timeOf=i=>T0+Math.floor(stars[i]/SB), streamOf=i=>streams[stars[i]%SB], trueTime=i=>timeOf(i)-(streamOf(i).allDay?DAY/2:0);
+function find(a,x,l=0,h=a.length){while(l<h){const m=(l+h)>>1;a[m]<x?l=m+1:h=m}return l}
+async function load(){
+  for(;;){
+    const r=await fetch("/timeline/data",{cache:"no-store"});
+    if(r.status===202){$("say").firstChild.textContent="Preparing your timeline for the first time. This takes a few seconds…";await new Promise(f=>setTimeout(f,1500));continue}
+    if(!r.ok)throw new Error("status "+r.status);
+    const buf=await r.arrayBuffer(), n=new DataView(buf).getUint32(0,true);
+    meta=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n)));
+    let at=4+n;
+    streams=meta.streams.map(s=>{const w=new Uint32Array(buf,at,s.words),t=new Float64Array(s.count);let x=s.first,j=0;at+=s.words*4;
+      for(let i=0;i<w.length;i++){x+=w[i];if(w[i]!==0xFFFFFFFF)t[j++]=x}return{...s,t,tint:rgb(TINT[s.kind]||"#ffffff")}});
+    home=middle(streams.filter(s=>!s.heavy));gather();return}
+}
+function middle(ss){                               // the median time of several sorted lists
+  const n=ss.reduce((a,s)=>a+s.t.length,0);let a=Infinity,b=-Infinity;if(!n)return Date.now();for(const{t}of ss)if(t.length){a=Math.min(a,t[0]);b=Math.max(b,t[t.length-1])}
+  while(b-a>.5){const m=(a+b)/2;let c=0;for(const{t}of ss)c+=find(t,m);c<=n/2?a=m:b=m}return b}
+function gather(){                                 // the shown streams as one list in time order
+  const on=streams.map((s,k)=>[s,k]).filter(([s])=>!off.has(s.kind));let a=new Float64Array(on.reduce((n,[s])=>n+s.count,0)),n=0,runs=[0];strays=0;
+  for(const[s,k]of on){const add=s.allDay?DAY/2:0;                // a whole day shines at its noon, not at midnight
+    for(const t of s.t){const d=t+add-T0;if(d>=0&&d<WIN)a[n++]=Math.floor(d)*SB+k;else strays++}if(n>runs[runs.length-1])runs.push(n)}
+  a=a.subarray(0,n);let b=new Float64Array(n);
+  while(runs.length>2){const next=[0];for(let r=0;r+1<runs.length;r+=2){const m=runs[r+1],e=runs[r+2]??m;let i=runs[r],j=m,o=i;while(i<m&&j<e)b[o++]=a[i]<=a[j]?a[i++]:a[j++];while(i<m)b[o++]=a[i++];while(j<e)b[o++]=a[j++];next.push(e)}[a,b]=[b,a];runs=next}
+  stars=a;rank=new Uint8Array(n);top64=new Uint8Array((n>>6)+1);
+  // Which star shows first when many share a point of light: chance, weighted away from automatic measurements.
+  const weight=streams.map(s=>s.heavy?70:["home","activity","chrome"].includes(s.id)?160:255);
+  for(let i=0;i<n;i++){const v=a[i],k=v%SB;let h=Math.imul((v/SB/1000|0)^k*7919,0x9E3779B1);h=Math.imul(h^h>>>15,0x85EBCA6B);const r=((h>>>16)*weight[k])>>>16;rank[i]=r;if(r>top64[i>>6])top64[i>>6]=r}}
+function brightest(lo,hi){let b=lo,r=rank[lo];
+  for(let i=lo+1;i<hi;){if(!(i&63)&&i+64<=hi&&top64[i>>6]<=r){i+=64;continue}if(rank[i]>r){r=rank[i];b=i}i++}return b}
+// ---------------------------------------------------------------- the telescope
+// view.z: how many times the sky has been doubled. x, y: the place in the middle.
+let W=0,H=0,D=1,view={z:0,x:SIDE/2,y:SIDE/2};
+const kx=(z=view.z)=>2**z*W/SIDE, ky=(z=view.z)=>2**z*H/SIDE;
+function clamp(v){v.z=Math.max(0,Math.min(ZMAX,v.z));const h=SIDE/2**v.z/2;v.x=Math.max(h,Math.min(SIDE-h,v.x));v.y=Math.max(h,Math.min(SIDE-h,v.y));return v}
+const toScreen=(X,Y)=>[(X-view.x)*kx()+W/2,(Y-view.y)*ky()+H/2], toSky=(x,y)=>[(x-W/2)/kx()+view.x,(y-H/2)/ky()+view.y];
+const starAt=i=>{place(timeOf(i));return toScreen(P[0],P[1])};
+// Every star that is drawn: which record, where, and how many doublings it stands clear of its neighbors.
+let N=0,I=new Int32Array(1<<17),SX=new Float32Array(1<<17),SY=new Float32Array(1<<17),R=new Float32Array(1<<17), inView=0, order=null;
+const GRAIN=9, BIN=8; let haze=new Float32Array(0),hw=0,hh=0;
+function look(){                                   // walk the curve's quarters, only as deep as the eye can part them
+  N=0;inView=0;order=null;haze.fill(0);const n=stars.length;if(!n)return;
+  const fx=kx(),fy=ky(),px=Math.sqrt(fx*fy),deep=Math.log2(SPAN*px/GRAIN),F=Math.max(0,Math.min(WO,Math.floor(deep)+1)),HAZE=Math.max(0,F-1);
+  fine=RIPPLES.length;while(fine&&RIPPLES[fine-1].far*px<.25)fine--;
+  // The window, laid back onto the unrippled square, and a little more.
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(let k=0;k<=24;k++)for(const[u,v]of[[k/24,0],[k/24,1],[0,k/24],[1,k/24]]){level(...toSky(u*W,v*H));x0=Math.min(x0,P[0]);x1=Math.max(x1,P[0]);y0=Math.min(y0,P[1]);y1=Math.max(y1,P[1])}
+  const mx=(x1-x0)*.08,my=(y1-y0)*.08;x0-=mx+PX;x1+=mx-PX;y0-=my+PY;y1+=my-PY;
+  const emit=(i,l)=>{place(timeOf(i));const x=(P[0]-view.x)*fx+W/2,y=(P[1]-view.y)*fy+H/2;if(x<-30||y<-30||x>W+30||y>H+30)return;
+    if(N===I.length){const g=(A,a)=>{const b=new A(a.length*2);b.set(a);return b};I=g(Int32Array,I);SX=g(Float32Array,SX);SY=g(Float32Array,SY);R=g(Float32Array,R)}
+    I[N]=i;SX[N]=x;SY[N]=y;R[N++]=deep-l+1};
+  const light=c=>{const x=(P[0]-view.x)*fx+W/2,y=(P[1]-view.y)*fy+H/2;if(x<0||y<0||x>=W||y>=H)return;inView+=c;const u=x/BIN+.5,v=y/BIN+.5,a=u|0,b=v|0,p=u-a,q=v-b,k=b*hw+a;haze[k]+=c*(1-p)*(1-q);haze[k+1]+=c*p*(1-q);haze[k+hw]+=c*(1-p)*q;haze[k+hw+1]+=c*p*q};
+  const walk=(l,m,x,y,s,lo,hi)=>{
+    const size=2**(WO-l);if(x>x1||y>y1||x+size<x0||y+size<y0)return brightest(lo,hi);
+    if(hi-lo===1){if(l<=HAZE){place(timeOf(lo));light(1)}return lo}
+    if(l===HAZE){ripple(PX+x+size/2,PY+y+size/2);light(hi-lo)}
+    if(l>=F)return brightest(lo,hi);
+    const half=size/2,part=half*half;let a=lo,best=-1;
+    for(let q=0;q<4&&a<hi;q++){const b=q===3?hi:find(stars,(m+(q+1)*part)*SB,a,hi);if(b>a){
+      let i=walk(l+1,m+q*part,x+CX[s][q]*half,y+CY[s][q]*half,s^TURN[q],a,b);
+      if(best>=0){if(rank[i]>rank[best]){const o=best;best=i;i=o}emit(i,l+1)}else best=i}a=b}
+    return best};
+  emit(walk(0,0,0,0,PS,0,n),Math.min(0,deep)-9)}
+// ---------------------------------------------------------------- light
+const ctx=map.getContext("2d"),octx=over.getContext("2d"), sheet=document.createElement("canvas"),sg=sheet.getContext("2d"), fog=document.createElement("canvas"),fg=fog.getContext("2d");
+let pix=null,words=null,fogPix=null;
+const bell=[];for(let k=0;k<24;k++){bell[k]=[];const s=.5+k*.07;for(let u=0;u<8;u++)bell[k][u]=Float32Array.from({length:9},(_,i)=>Math.exp(-((i-4-u/8)**2)/(2*s*s)))}
+const glow=r=>1-Math.exp(-r*.62), SPARK=3;
+function paint(){
+  look();const w=sheet.width,h=sheet.height;words.fill(0xff000000);const px=pix.data;
+  for(let j=0;j<N;j++){const r=R[j],a=glow(r)*255,c=streams[stars[I[j]]%SB].tint,x=SX[j]*D,y=SY[j]*D,ix=Math.floor(x),iy=Math.floor(y),K=bell[Math.min(23,(r*1.7*D)|0)],kx1=K[(x-ix)*8|0],ky1=K[(y-iy)*8|0],m=Math.min(4,1+(r*.5+1)*D|0);
+    for(let v=-m;v<=m;v++){const q=iy+v;if(q<0||q>=h)continue;const e=a*ky1[v+4];for(let u=-m;u<=m;u++){const p=ix+u;if(p<0||p>=w)continue;const f=e*kx1[u+4]/255,o=(q*w+p)*4;px[o]+=c[0]*f;px[o+1]+=c[1]*f;px[o+2]+=c[2]*f}}}
+  sg.putImageData(pix,0,0);
+  const f=fogPix.data;for(let k=0;k<haze.length;k++){const g=Math.min(1,Math.log2(1+haze[k])/15),o=k*4;f[o]=14+165*g**1.9;f[o+1]=17+128*g**1.8;f[o+2]=34+150*g**1.35;f[o+3]=255*Math.min(1,g*1.15)*.62}
+  fg.putImageData(fogPix,0,0);
+  ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation="source-over";ctx.fillStyle="#04050a";ctx.fillRect(0,0,map.width,map.height);
+  ctx.imageSmoothingQuality="high";ctx.filter=`blur(${5*D}px)`;ctx.drawImage(fog,-BIN/2*D,-BIN/2*D,hw*BIN*D,hh*BIN*D);ctx.filter="none";
+  ctx.globalCompositeOperation="lighter";ctx.drawImage(sheet,0,0);
+  sparks=[];for(let j=0;j<N;j++)if(R[j]>SPARK)sparks.push([SX[j],SY[j],Math.min(9,R[j]),streams[stars[I[j]]%SB].tint,stars[I[j]]%997]);
+  sparks.sort((a,b)=>b[2]-a[2]).length=Math.min(sparks.length,260)}
+let sparks=[];const flares={};
+function flare(c){const key=c.join();if(flares[key])return flares[key];const f=document.createElement("canvas"),g=f.getContext("2d"),n=f.width=f.height=128,col=a=>`rgba(${key},${a})`;
+  let r=g.createRadialGradient(64,64,0,64,64,60);r.addColorStop(0,"rgba(255,255,255,1)");r.addColorStop(.05,col(.9));r.addColorStop(.13,col(.28));r.addColorStop(.4,col(.06));r.addColorStop(1,col(0));g.fillStyle=r;g.fillRect(0,0,n,n);
+  g.globalCompositeOperation="lighter";for(const v of[0,1]){const l=v?g.createLinearGradient(0,4,0,124):g.createLinearGradient(4,0,124,0);l.addColorStop(0,col(0));l.addColorStop(.5,col(.75));l.addColorStop(1,col(0));g.fillStyle=l;v?g.fillRect(63.2,4,1.6,120):g.fillRect(4,63.2,120,1.6)}
+  return flares[key]=f}
+// ---------------------------------------------------------------- what is pointed at, chosen and framed
+let hover=-1,chosen=-1,box=null;
+const calm=matchMedia("(prefers-reduced-motion:reduce)");
+function neighbors(i){                             // the stars drawn just before and after this one, in time
+  if(!order){const o=[];for(let j=0;j<N;j++)if(R[j]>.6)o.push(j);order=o.sort((a,b)=>I[a]-I[b])}
+  let l=0,h=order.length;while(l<h){const m=(l+h)>>1;I[order[m]]<i?l=m+1:h=m}const past=order.slice(Math.max(0,l-4),l).reverse(),next=order.slice(I[order[l]]===i?l+1:l,l+6).slice(0,4);return[past,next]}
+function thread(i,strength){const[x0,y0]=starAt(i);neighbors(i).forEach((side,later)=>{let x=x0,y=y0;side.forEach((j,n)=>{const a=(later?.75:.32)*strength*(1-n/4.5),X=SX[j],Y=SY[j],d=Math.hypot(X-x,Y-y);
+  if(d>4&&d<Math.max(W,H)*.6){octx.strokeStyle=`rgba(190,210,255,${a})`;octx.lineWidth=1;octx.beginPath();const g=Math.min(6,d/3)/d;octx.moveTo(x+(X-x)*g,y+(Y-y)*g);octx.lineTo(X-(X-x)*g,Y-(Y-y)*g);octx.stroke()}x=X;y=Y})})}
+function ring(i,color,r){const[x,y]=starAt(i);octx.strokeStyle=color;octx.lineWidth=1.5;octx.beginPath();octx.arc(x,y,r,0,7);octx.stroke();return[x,y]}
+function overlay(now){
+  octx.setTransform(D,0,0,D,0,0);octx.clearRect(0,0,W,H);octx.globalCompositeOperation="lighter";
+  for(const[x,y,r,c,seed]of sparks){const t=calm.matches?1:.86+.14*Math.sin(now/(420+seed%7*90)+seed),s=(20+r*7)*(.96+.04*t),a=Math.min(1,(r-SPARK)/2.5);octx.globalAlpha=a*t;octx.drawImage(flare(c),x-s/2,y-s/2,s,s)}
+  octx.globalAlpha=1;octx.globalCompositeOperation="source-over";
+  if(chosen>=0&&chosen<stars.length){thread(chosen,1);const[x,y]=starAt(chosen);octx.drawImage(flare(streamOf(chosen).tint),x-32,y-32,64,64);ring(chosen,"#ffc27a",15)}
+  if(hover>=0&&hover!==chosen&&!box){thread(hover,.8);ring(hover,"rgba(217,223,240,.9)",12)}
+  if(box){const[a,b,c,d]=box,x=Math.min(a,c),y=Math.min(b,d),w=Math.abs(c-a),h=Math.abs(d-b);octx.fillStyle="rgba(4,5,10,.55)";octx.beginPath();octx.rect(0,0,W,H);octx.rect(x,y,w,h);octx.fill("evenodd");octx.strokeStyle="#ffc27a";octx.lineWidth=1.5;octx.strokeRect(x,y,w,h)}}
+// ---------------------------------------------------------------- the footer: the only place with words
+let dark=null,titles=new Map,asking=0;
+const rough=n=>n<1000?n.toLocaleString("en-US"):(+n.toPrecision(3)).toLocaleString("en-US"), plural=n=>`${rough(n)} ${n===1?"star":"stars"}`;
+const moment=i=>{const t=trueTime(i);return longDay(t)+(streamOf(i).allDay?", all day":", "+clock(t,1))};
+// Places side by side can be years apart, so the footer names the dates of the stars seen, not only of the middle.
+function dates(a,b,c,d,t,s){let lo=Infinity,hi=-1;for(let j=0;j<N;j++)if(SX[j]>=a&&SX[j]<=c&&SY[j]>=b&&SY[j]<=d){if(I[j]<lo)lo=I[j];if(I[j]>hi)hi=I[j]}
+  if(hi<0)return "around "+when(t,s);const A=timeOf(lo),B=timeOf(hi);if(B-A<=2*s)return "around "+when((A+B)/2,s);const g=B-A>2*YR?13*YR:B-A>60*DAY?2*YR:5*DAY,x=when(A,g),y=when(B,g);return x===y?(g===5*DAY?"on ":"in ")+x:`from ${x} to ${y}`}
+function tell(a,b){const[x,y]=$("say").children;if(x.textContent!==a)x.textContent=a;if(y.textContent!==b)y.textContent=b}
+const framed=()=>{const[a,b,c,d]=box,[x,y]=toSky((a+c)/2,(b+d)/2),z=view.z+Math.log2(Math.min(W/Math.max(1,Math.abs(c-a)),H/Math.max(1,Math.abs(d-b))));return clamp({z,x,y})};
+function say(){if(!meta)return;
+  if(box){const v=framed(),t=timeAt(v.x,v.y),s=spanOf(v.z,t);tell("About "+length(s),dates(Math.min(box[0],box[2]),Math.min(box[1],box[3]),Math.max(box[0],box[2]),Math.max(box[1],box[3]),t,s).replace(/^./,c=>c.toUpperCase())+". Let go to fly there.");return}
+  if(hover>=0){tell(`${streamOf(hover).one}, ${moment(hover)}`,titles.get(stars[hover])??"");return}
+  const t=timeAt(view.x,view.y),s=spanOf(view.z,t);
+  const whole=view.z<=.02;const line=whole?"All of time, from the Big Bang to 10¹⁰⁰ years from now":`About ${length(s)} in view`;
+  tell(line,dark?`Dark sky here, around ${when(timeAt(...toSky(...dark)),s)}`:whole?"Everything you have recorded is one point of light":inView?`${plural(inView)}, ${dates(0,0,W,H,t,s)}`:`No stars here, around ${when(t,s)}`)}
+async function records(lo,hi,ids){const r=await fetch(`/timeline/records?from=${lo}&to=${hi}&kinds=${ids}`,{cache:"no-store"});if(!r.ok)throw new Error("status "+r.status);return r.json()}
+function whisper(i){clearTimeout(asking);if(i<0||titles.has(stars[i]))return;asking=setTimeout(async()=>{const key=stars[i],t=trueTime(i);
+  try{const rows=await records(t,t+1,streamOf(i).id),q=rows.find(q=>q.t===t);titles.set(key,q?q.title:"");if(hover>=0&&stars[hover]===key)say()}catch{}},130)}
+// ---------------------------------------------------------------- moving
+// While only the scope changes, one place holds still: the chosen star, or else the middle. It is
+// remembered at the edge of time too, so zooming all the way out and in again comes back.
+let aim=null;
+function hold(){if(!aim){const c=chosen>=0?starAt(chosen):null;
+    if(c&&c[0]>0&&c[1]>0&&c[0]<W&&c[1]<H){exact(()=>place(timeOf(chosen)));aim={x:P[0],y:P[1],dx:c[0]-W/2,dy:c[1]-H/2}}else aim={x:view.x,y:view.y,dx:0,dy:0}}
+  view.x=aim.x-aim.dx/kx();view.y=aim.y-aim.dy/ky();clamp(view)}
+let dirty=true,flight=null,goal=null,press=0,past=[],seen=0,twinkled=0;
+const wake=()=>{dirty=true};
+function chrome(){const f=$("zoom");if(document.activeElement!==f||!goal)f.value=view.z;f.setAttribute("aria-valuetext","About "+length(spanOf(view.z,timeAt(view.x,view.y))));$("out").disabled=view.z<=0;$("in").disabled=view.z>=ZMAX;$("back").disabled=!past.length}
+let written=0;function note(){clearTimeout(written);written=setTimeout(()=>history.replaceState(null,"",`#x${view.z.toFixed(2)},${Math.round(exact(()=>aim&&!aim.dx&&!aim.dy?timeAt(aim.x,aim.y):timeAt(view.x,view.y)))}`),200)}
+function frame(now){requestAnimationFrame(frame);if(!meta||!W)return;const dt=Math.min(60,now-seen);seen=now;
+  if(flight){const f=flight,p=f.ms?Math.min(1,(now-(f.t0??=now))/f.ms):1,e=p<.5?4*p**3:1-(2-2*p)**3/2,a=f.from,b=f.to;view.z=a.z+(b.z-a.z)*e;
+    // The one point both views share holds still, so a zoom runs straight at it.
+    const u=2**-a.z-2**-b.z,q=Math.abs(b.z-a.z)<.05?1-e:(2**-view.z-2**-b.z)/u;view.x=b.x+(a.x-b.x)*q;view.y=b.y+(a.y-b.y)*q;clamp(view);dirty=true;if(p===1)flight=f.next||null}
+  else if(press||goal!=null){if(!aim)hold();if(press)goal=Math.max(0,Math.min(ZMAX,(goal??view.z)+press*dt/420));const d=goal-view.z;
+    if(Math.abs(d)<.004||calm.matches){view.z=goal;if(!press)goal=null}else view.z+=d*(1-Math.exp(-dt/85));hold();dirty=true}
+  if(dirty){dirty=false;paint();if(hover>=0&&(flight||goal!=null))hover=-1;overlay(now);twinkled=now;chrome();say();note()}
+  else if(!document.hidden&&!calm.matches&&now-twinkled>70&&(sparks.length||chosen>=0)){twinkled=now;overlay(now)}}
+function remember(){past.push(aim&&!aim.dx&&!aim.dy?{z:view.z,x:aim.x,y:aim.y}:{...view});if(past.length>50)past.shift()}
+function fly(to,keep=true){if(keep)remember();aim={x:to.x,y:to.y,dx:0,dy:0};to=clamp({...to});goal=null;dark=null;hover=-1;
+  const a={...view},far=Math.max(Math.abs(to.x-a.x),Math.abs(to.y-a.y))/SIDE*2**Math.min(a.z,to.z);
+  if(calm.matches){flight={from:a,to,ms:0};return}
+  if(far>1.5&&Math.abs(to.z-a.z)<6){const mid=clamp({x:(a.x+to.x)/2,y:(a.y+to.y)/2,z:Math.min(a.z,to.z)-Math.log2(far)-.6});flight={from:a,to:mid,ms:700,next:{from:mid,to,ms:700}};return}
+  flight={from:a,to,ms:Math.min(1600,450+110*Math.abs(to.z-a.z))}}
+function scope(d){if(flight)return;dark=null;goal=Math.max(0,Math.min(ZMAX,(goal??view.z)+d));dirty=true}   // the scope alone: the middle stays the middle
+function shift(dx,dy){if(flight)return;aim=null;view.x-=dx/kx();view.y-=dy/ky();clamp(view);dirty=true}
+// ---------------------------------------------------------------- choosing a star
+function nearest(x,y,reach){let best=-1,score=reach;      // a brighter star pulls from a little farther off
+  for(let j=0;j<N;j++){const r=R[j];if(r<.35)continue;const d=Math.hypot(SX[j]-x,SY[j]-y);if(d>reach)continue;const s=d-Math.min(5,r)*2.2;if(s<score){score=s;best=j}}return best<0?-1:I[best]}
+function el(t,x,p){const e=document.createElement(t);if(x!=null)e.textContent=x;p&&p.append(e);return e}
+let asked=0;
+function shut(){$("panel").hidden=$("kinds").hidden=true;chosen=-1;asked++;wake()}
+function choose(i){                         // open one star: its record, and what lies around it in time
+  if(i<0||i>=stars.length)return;chosen=i;hover=-1;$("kinds").hidden=true;const Q=$("panel"),first=Q.hidden;Q.hidden=false;Q.replaceChildren();const me=++asked,t=trueTime(i),s=streamOf(i);
+  const h=el("header",null,Q),d=el("div",null,h);el("h2",moment(i),d);const sub=el("p",s.kind,d),x=el("button","Close",h);x.onclick=()=>{shut();stage.focus()};if(first)x.focus({preventScroll:true});
+  const body=el("div",null,Q);body.className="body";el("p","Loading…",body).className="note";
+  const f=el("footer",null,Q);el("button","Earlier",f).onclick=()=>step(-1);el("button","Later",f).onclick=()=>step(1);
+  const [sx,sy]=starAt(i),side=W>760?390:0,floor=W>760?0:H*.62;if(sx>W-side-20||sx<20||sy<20||sy>H-floor-20){exact(()=>place(timeOf(i)));fly({z:view.z,x:P[0]+side/2/kx(),y:P[1]+floor/2/ky()},false)}aim=null;
+  // Its nearest company, leaving out automatic measurements unless this is one.
+  const around=[];for(const way of[-1,1])for(let j=i+way,n=0,left=20000;j>=0&&j<stars.length&&n<7&&left--;j+=way)if(s.heavy||!streamOf(j).heavy){if(timeOf(j)!==timeOf(i))n++;around.push(j)}
+  wake();
+  (async()=>{try{
+    const ids=[...new Set(streams.filter(q=>!off.has(q.kind)).map(q=>q.id))];let rows=await records(t,t+1,ids);rows=rows.filter(q=>q.t>=t||q.allDay&&s.allDay&&q.t===t);if(!s.allDay)rows=rows.filter(q=>!q.allDay);if(me!==asked)return;body.replaceChildren();
+    if(!rows.length)el("p","This record could not be found any more.",body).className="note";
+    if(rows.length>1)sub.textContent=`${rows.length} records at this moment`;
+    for(const q of rows){const c=el("article",null,body);el("small",q.one,c);el("h3",q.title,c);
+      if(q.text){const p=el("p",q.text,c);if(q.text.length>600||q.text.split("\n").length>10){const m=el("button","Show all",c);m.onclick=()=>{p.className="open";m.remove()}}}
+      if(q.link){const l=el("a",new URL(q.link).hostname.includes("mail.google")?"Open in Gmail":"Open original",c);l.href=q.link;l.target="_blank";l.rel="noopener noreferrer"}}
+    const mine=[...new Map(around.map(j=>[timeOf(j)+"/"+stars[j]%SB,j])).values()].sort((a,b)=>stars[a]-stars[b]);if(!mine.length)return;
+    const got=await Promise.all(mine.slice(0,40).map(j=>records(trueTime(j),trueTime(j)+1,streamOf(j).id).then(r=>[j,r.find(q=>q.t===trueTime(j))])));if(me!==asked)return;
+    el("h4","Just before and after",body);
+    for(const[j,q]of got)if(q){const b=el("button",null,body);b.className="near";el("small",`${q.one}, ${moment(j)}`,b);b.append(q.title);b.onclick=()=>choose(j)}
+  }catch(e){if(me===asked){body.replaceChildren();el("p","The record could not be read. Is googlocal's database running?",body).className="note"}}})()}
+function step(way){                                // to the next star the eye can part from this one
+  if(chosen<0)return;const[x,y]=starAt(chosen);let j=chosen+way;for(let left=4e5;j>=0&&j<stars.length&&left--;j+=way){if(timeOf(j)===timeOf(chosen))continue;const[a,b]=starAt(j);if(Math.hypot(a-x,b-y)>=GRAIN)break}
+  if(j>=0&&j<stars.length)choose(j)}
+function kinds(){const K=$("kinds");if(!K.hidden){K.hidden=true;return}shut();K.hidden=false;K.replaceChildren();
+  const h=el("header",null,K),d=el("div",null,h);el("h2","Kinds of data",d);el("p","Choose what shines, and see which color it is.",d);const x=el("button","Close",h);x.onclick=()=>{K.hidden=true;$("pick").focus()};
+  const body=el("div",null,K);body.className="body";const by=new Map;for(const s of streams)by.set(s.kind,(by.get(s.kind)||0)+s.count);
+  const r=el("div",null,body);r.className="row";const boxes=[],again=()=>{hover=chosen=-1;gather();wake()};
+  const all=v=>{off=new Set(v?[]:by.keys());boxes.forEach(b=>b.checked=v);again()};
+  el("button","Show all",r).onclick=()=>all(true);el("button","Hide all",r).onclick=()=>all(false);
+  for(const[k,n]of by){const l=el("label",null,body);l.className="kind";const b=el("input",null,l);b.type="checkbox";b.checked=!off.has(k);boxes.push(b);
+    b.onchange=()=>{b.checked?off.delete(k):off.add(k);again()};el("i",null,l).style.background=TINT[k]||"#fff";el("span",k,l);el("small",n.toLocaleString("en-US"),l)}
+  el("p",`Every star is a real record; the dark holds nothing. Times are what a wall clock said in ${meta.zone}. ${strays?`${strays} records dated before 1751 or after 2308 aren't here. `:""}Records without a date aren't here either. Timestamps read ${new Date(meta.built).toLocaleString()}.`,body).className="note"}
+// ---------------------------------------------------------------- hands
+let mode=matchMedia("(pointer:coarse)").matches?"move":"frame",space=false;
+function setMode(m){mode=m;$("frame").setAttribute("aria-pressed",m==="frame");$("move").setAttribute("aria-pressed",m==="move");stage.classList.toggle("move",m==="move")}
+const moving=e=>e.button===1||(mode==="move")!==space, pts=new Map;let start=null,moved=false,hauling=false,pinch=null;
+const xy=e=>{const r=map.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]}, inSheet=e=>e.target.closest(".sheet");
+const pair=()=>{const[a,b]=[...pts.values()];return[Math.hypot(a[0]-b[0],a[1]-b[1]),(a[0]+b[0])/2,(a[1]+b[1])/2]};
+stage.addEventListener("pointerdown",e=>{if(inSheet(e)||!meta||e.button>1)return;if(e.button===1)e.preventDefault();stage.setPointerCapture(e.pointerId);pts.set(e.pointerId,xy(e));stage.focus({preventScroll:true});
+  if(pts.size===2){pinch=pair();start=null;box=null;return}start=xy(e);moved=false;hauling=moving(e)});
+stage.addEventListener("pointermove",e=>{if(!meta||inSheet(e)&&!pts.size){if(hover>=0||dark){hover=-1;dark=null;overlay(performance.now());say()}return}const p=xy(e),was=pts.get(e.pointerId);if(was)pts.set(e.pointerId,p);
+  if(pts.size===2&&pinch){const q=pair();shift(q[1]-pinch[1],q[2]-pinch[2]);const[a,b]=toSky(q[1],q[2]);view.z=Math.max(0,Math.min(ZMAX,view.z+Math.log2(q[0]/pinch[0])));view.x=a-(q[1]-W/2)/kx();view.y=b-(q[2]-H/2)/ky();clamp(view);pinch=q;goal=null;wake();return}
+  if(start&&was){if(!moved&&Math.hypot(p[0]-start[0],p[1]-start[1])<7)return;if(!moved){moved=true;hover=-1;dark=null;if(hauling){remember();stage.classList.add("drag");shift(p[0]-start[0],p[1]-start[1]);return}}
+    if(hauling)shift(p[0]-was[0],p[1]-was[1]);else{box=[...start,...p.map((v,k)=>Math.max(0,Math.min(k?H:W,v)))];overlay(performance.now());say()}return}
+  if(e.pointerType==="mouse"&&!flight&&goal==null){const i=nearest(...p,34);dark=i<0?p:null;stage.classList.toggle("star",i>=0);if(i!==hover){hover=i;overlay(performance.now());whisper(i)}say()}});
+function up(e){if(!pts.delete(e.pointerId))return;stage.classList.remove("drag");if(pts.size)return;pinch=null;const s=start,b=box;start=null;box=null;if(!s||e.type==="pointercancel"){wake();return}
+  if(b){if(Math.min(Math.abs(b[2]-b[0]),Math.abs(b[3]-b[1]))<8){wake();return}box=b;const v=framed();box=null;fly(v);return}
+  if(moved)return;const i=nearest(...s,e.pointerType==="mouse"?34:46);i>=0?choose(i):shut()}
+stage.addEventListener("pointerup",up);stage.addEventListener("pointercancel",up);
+stage.addEventListener("pointerleave",()=>{if(hover>=0||dark){hover=-1;dark=null;overlay(performance.now());say()}});
+stage.addEventListener("wheel",e=>{if(inSheet(e))return;e.preventDefault();if(meta)scope(-e.deltaY*(e.deltaMode?30:1)*(e.ctrlKey?5:1)/210)},{passive:false});
+addEventListener("keydown",e=>{if(!meta||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==="Escape"){if(box){box=null;start=null}shut();stage.focus();return}
+  if(document.activeElement!==stage&&document.activeElement!==document.body)return;
+  if(e.key===" "){e.preventDefault();space=true;stage.classList.toggle("move",mode!=="move");return}
+  const f={"+":()=>scope(1),"=":()=>scope(1),"-":()=>scope(-1),ArrowLeft:()=>shift(W/6,0),ArrowRight:()=>shift(-W/6,0),ArrowUp:()=>shift(0,H/6),ArrowDown:()=>shift(0,-H/6),",":()=>step(-1),".":()=>step(1),
+    Enter:()=>choose(nearest(W/2,H/2,Math.hypot(W,H))),h:()=>$("home").click(),Backspace:()=>$("back").click()}[e.key];if(f){e.preventDefault();hover=-1;dark=null;f()}});
+addEventListener("keyup",e=>{if(e.key===" "){space=false;stage.classList.toggle("move",mode==="move")}});
+for(const[id,d]of[["in",1],["out",-1]]){let t=0,held=false;const b=$(id),end=()=>{clearTimeout(t);press=0};     // a tap doubles or halves; holding keeps going
+  b.onpointerdown=e=>{held=false;if(!e.button)t=setTimeout(()=>{if(!flight){held=true;press=d}},280)};b.onpointerup=b.onpointerleave=b.onpointercancel=end;b.onclick=()=>{if(!held)scope(d);held=false}}
+$("home").onclick=()=>{exact(()=>place(home));fly({z:goal??view.z,x:P[0],y:P[1]})};
+$("back").onclick=()=>{const v=past.pop();if(v){fly(v,false);stage.focus()}};
+$("pick").onclick=kinds;$("frame").onclick=()=>setMode("frame");$("move").onclick=()=>setMode("move");setMode(mode);
+$("zoom").oninput=e=>{if(!flight){goal=+e.target.value;dark=null;wake()}};
+function fit(){const r=stage.getBoundingClientRect();if(!r.width||!r.height)return;D=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;for(const c of[map,over,sheet]){c.width=Math.round(W*D);c.height=Math.round(H*D)}
+  pix=sg.createImageData(sheet.width,sheet.height);words=new Uint32Array(pix.data.buffer);hw=Math.ceil(W/BIN)+3;hh=Math.ceil(H/BIN)+3;haze=new Float32Array(hw*hh);fog.width=hw;fog.height=hh;fogPix=fg.createImageData(hw,hh);dirty=true}
+new ResizeObserver(fit).observe(stage);
+// ---------------------------------------------------------------- where to begin
+function arrive(){const m=/^#x([\d.]+),(-?[\d.e+]+)$/.exec(location.hash);
+  const t=m?+m[2]:NaN;if(!isFinite(t)){place(Date.UTC(1995,0,1)+2**39);level(P[0],P[1]);const h=2**20;ripple(PX+(Math.floor((P[0]-PX)/h)+.5)*h,PY+(Math.floor((P[1]-PY)/h)+.5)*h);view=clamp({z:12.86,x:P[0],y:P[1]});return}
+  place(t);view=clamp({z:+m[1]||0,x:P[0],y:P[1]});aim={x:P[0],y:P[1],dx:0,dy:0}}
+load().then(()=>{fit();arrive();stage.focus();wake()}).catch(e=>{console.error(e);$("say").firstChild.textContent="The timeline could not be loaded. Is googlocal's database running?"});
+requestAnimationFrame(frame);
+</script></body></html>

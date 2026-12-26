@@ -1,0 +1,4 @@
+/* The prompt box has its row under the timeline's own bar. */
+body { height: calc(100dvh - var(--wikiware-room, 0px)); }
+.web-note { position: absolute; left: 12px; top: 10px; max-width: min(430px, calc(100% - 24px)); margin: 0; padding: 6px 10px; border-radius: 8px; background: #0d1018cc; color: var(--dim); font-size: 13px; cursor: default; touch-action: auto; }
+#bar { padding-right: 68px; } /* the bubble of the prompt box stands there */

@@ -1,0 +1,7 @@
+{
+  "address": "http://localhost:5000",
+  "server": "",
+  "gateway": null,
+  "limits": { "address": 40, "all": 200 },
+  "report": null
+}
