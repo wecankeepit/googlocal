@@ -39,7 +39,7 @@ says what is in view and has: Frame (drag a box to fly there), Move (drag the sk
 shine). With the keyboard: plus and minus zoom, arrows move, comma and period step from star to star, Enter opens the one nearest the middle. \
 You can't move the sky or open a record yourself; say how the visitor does it. 
 
-Sam Example's records on this page, a line for each; location points, step counts, visited web pages and playlist videos are left out. The full records, \
+Sam Example's records on this page, month by month; location points, step counts, visited web pages and playlist videos are left out. The full records, \
 these included, are in web/records.json: [stream number, wall-clock milliseconds, title, text].
 ${records}`,
     look: 'The sky and its stars are a canvas (#map, #over in #stage), which style rules can only filter as a whole. The bar (#bar), its buttons and the panels (.sheet) \

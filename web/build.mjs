@@ -23,13 +23,17 @@ writeFileSync(here('dist/site.js'), `export default ${JSON.stringify({ server: s
 for (const name of ['records.json', 'records.js', 'page.js', 'page.css', 'wikiware']) cpSync(here(name), here(`dist/${name}`), { recursive: true, filter: (file) => !file.endsWith('.d.ts') });
 cpSync(here('site.json'), here('functions/site.json'));
 
-// What the prompt box knows about the records from the start: a line for each, without the long texts and the kinds that are only numbers or addresses.
+// What the prompt box knows about the records from the start: a line for each, month by month, without the long texts and the kinds that are only numbers or addresses.
 const { streams, records } = JSON.parse(readFileSync(here('records.json'), 'utf8'));
 const skipped = ['location', 'fit', 'chrome', 'playlist'];
-const lines = records.filter(([stream]) => !skipped.includes(streams[stream].id)).sort((a, b) => a[1] - b[1]).map(([stream, time, title, text]) => {
+const months = new Map();
+for (const [stream, time, title, text] of records.filter(([stream]) => !skipped.includes(streams[stream].id)).sort((a, b) => a[1] - b[1])) {
   const { id, one } = streams[stream];
   const about = id === 'photo' ? text : id === 'chat' ? `${title}: ${text}` : title;
-  return `${new Date(time).toISOString().slice(0, 10)} ${one}: ${about.replace(/\s+/g, ' ').trim()}`;
-});
+  const month = new Date(time).toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  if (!months.has(month)) months.set(month, []);
+  months.get(month).push(`- ${month.split(' ')[0]} ${new Date(time).getUTCDate()}, ${one}: ${about.replace(/\s+/g, ' ').trim()}`);
+}
+const lines = [...months].flatMap(([month, found]) => [`${month}:`, ...found]);
 writeFileSync(here('functions/records.txt'), `${lines.join('\n')}\n`);
 console.log('web/dist is ready');
