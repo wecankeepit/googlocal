@@ -1,4 +1,5 @@
 /** What the example site adds to the timeline: a line that says what it is, and the shared prompt box. */
+import { BLOOMWINNOW } from './wikiware/account.js';
 import { startSite } from './wikiware/site.js';
 import site from './site.js';
 
@@ -16,6 +17,7 @@ if (site.server) {
     server: site.server,
     room: 'site',
     answers: 'box',
+    gateway: BLOOMWINNOW,
     protect: ['.web-note'],
     suggestions: ['What am I looking at?', 'How do I load my own Google data?', 'Make the panels dark green'],
   });
