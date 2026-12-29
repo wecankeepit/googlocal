@@ -224,6 +224,7 @@ let aim=null;
 function hold(){if(!aim){const c=chosen>=0?starAt(chosen):null;
     if(c&&c[0]>0&&c[1]>0&&c[0]<W&&c[1]<H){exact(()=>place(timeOf(chosen)));aim={x:P[0],y:P[1],dx:c[0]-W/2,dy:c[1]-H/2}}else aim={x:view.x,y:view.y,dx:0,dy:0}}
   view.x=aim.x-aim.dx/kx();view.y=aim.y-aim.dy/ky();clamp(view)}
+const FIRST=12.86;   // the scope of the first view, and of Home
 let dirty=true,flight=null,goal=null,press=0,past=[],seen=0,twinkled=0;
 const wake=()=>{dirty=true};
 function chrome(){const f=$("zoom");if(document.activeElement!==f||!goal)f.value=view.z;f.setAttribute("aria-valuetext","About "+length(spanOf(view.z,timeAt(view.x,view.y))));$("out").disabled=view.z<=0;$("in").disabled=view.z>=ZMAX;$("back").disabled=!past.length}
@@ -311,7 +312,7 @@ addEventListener("keydown",e=>{if(!meta||e.ctrlKey||e.metaKey||e.altKey)return;
 addEventListener("keyup",e=>{if(e.key===" "){space=false;stage.classList.toggle("move",mode==="move")}});
 for(const[id,d]of[["in",1],["out",-1]]){let t=0,held=false;const b=$(id),end=()=>{clearTimeout(t);press=0};     // a tap doubles or halves; holding keeps going
   b.onpointerdown=e=>{held=false;if(!e.button)t=setTimeout(()=>{if(!flight){held=true;press=d}},280)};b.onpointerup=b.onpointerleave=b.onpointercancel=end;b.onclick=()=>{if(!held)scope(d);held=false}}
-$("home").onclick=()=>{exact(()=>place(home));fly({z:goal??view.z,x:P[0],y:P[1]})};
+$("home").onclick=()=>{exact(()=>place(home));fly({z:FIRST,x:P[0],y:P[1]})};
 $("back").onclick=()=>{const v=past.pop();if(v){fly(v,false);stage.focus()}};
 $("pick").onclick=kinds;$("frame").onclick=()=>setMode("frame");$("move").onclick=()=>setMode("move");setMode(mode);
 $("zoom").oninput=e=>{if(!flight){goal=+e.target.value;dark=null;wake()}};
@@ -320,7 +321,7 @@ function fit(){const r=stage.getBoundingClientRect();if(!r.width||!r.height)retu
 new ResizeObserver(fit).observe(stage);
 // ---------------------------------------------------------------- where to begin
 function arrive(){const m=/^#x([\d.]+),(-?[\d.e+]+)$/.exec(location.hash);
-  const t=m?+m[2]:NaN;if(!isFinite(t)){place(Date.UTC(1995,0,1)+2**39);level(P[0],P[1]);const h=2**20;ripple(PX+(Math.floor((P[0]-PX)/h)+.5)*h,PY+(Math.floor((P[1]-PY)/h)+.5)*h);view=clamp({z:12.86,x:P[0],y:P[1]});return}
+  const t=m?+m[2]:NaN;if(!isFinite(t)){place(Date.UTC(1995,0,1)+2**39);level(P[0],P[1]);const h=2**20;ripple(PX+(Math.floor((P[0]-PX)/h)+.5)*h,PY+(Math.floor((P[1]-PY)/h)+.5)*h);view=clamp({z:FIRST,x:P[0],y:P[1]});return}
   place(t);view=clamp({z:+m[1]||0,x:P[0],y:P[1]});aim={x:P[0],y:P[1],dx:0,dy:0}}
 load().then(()=>{fit();arrive();stage.focus();wake()}).catch(e=>{console.error(e);$("say").firstChild.textContent="The timeline could not be loaded. Is googlocal's database running?"});
 requestAnimationFrame(frame);
