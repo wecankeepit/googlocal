@@ -28,10 +28,11 @@ label.kind{display:flex;gap:10px;align-items:center;min-height:40px;border-botto
 .row{display:flex;gap:8px;margin:10px 0}
 @media(max-width:760px){.sheet{top:auto;width:100%;height:60%;border-left:0;border-top:1px solid var(--line)}input[type=range]{display:none}#bar{flex-wrap:wrap;gap:6px}#say{flex-basis:100%}button{padding:0 11px}#bar{gap:6px 4px;padding-left:6px;padding-right:6px}#bar>button,#bar>.pair{flex:1 0 auto}.pair button{flex:1}#bar button{min-width:32px;padding:0 5px;font-size:13px}}
 </style></head><body>
-<div id="stage" tabindex="0" role="application" aria-label="A night sky of time, where every record is a star. Plus and minus change the scope, arrow keys move, comma and period step to the earlier and later star, Enter opens the star nearest the middle, H goes home, Backspace goes back.">
+<h1 style="position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)">Timeline</h1>
+<main style="display:contents"><div id="stage" tabindex="0" role="application" aria-label="A night sky of time, where every record is a star. Plus and minus change the scope, arrow keys move, comma and period step to the earlier and later star, Enter opens the star nearest the middle, H goes home, Backspace goes back.">
 <canvas id="map"></canvas><canvas id="over"></canvas>
 <section class="sheet" id="panel" hidden aria-label="Star"></section>
-<section class="sheet" id="kinds" hidden aria-label="Kinds of data"></section></div>
+<section class="sheet" id="kinds" hidden aria-label="Kinds of data"></section></div></main>
 <div id="bar"><div id="say" aria-live="polite"><b>Loading your timeline…</b><span></span></div>
 <div class="pair" role="group" aria-label="What dragging does"><button id="frame" title="Drag across the sky to outline a part of it and fly there">Frame</button><button id="move" title="Drag to move the sky. Holding the space bar does the same.">Move</button></div>
 <button id="out" aria-label="Zoom out">−</button><input id="zoom" type="range" min="0" max="28" step="0.01" aria-label="Scope"><button id="in" aria-label="Zoom in">+</button>
