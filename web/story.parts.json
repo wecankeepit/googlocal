@@ -1,0 +1,18 @@
+{
+  "parts": {
+    "site": { "at": ".web-note", "side": "after", "name": "googlocal", "whole": true },
+    "prompt-box": { "at": "wikiware-box .spot", "side": "after", "name": "the box at the bottom", "control": true, "corner": false },
+    "sky": { "at": "#stage", "name": "the sky" },
+    "say": { "at": "#say", "side": "after", "name": "the line at the bottom" },
+    "zoom": { "at": "#in", "name": "the scope" },
+    "frame-move": { "at": ".pair", "name": "the ways to move" },
+    "record": { "at": "#panel", "name": "the record behind a star" },
+    "kinds": { "at": "#pick", "name": "the kinds of data" },
+    "home-back": { "at": "#home", "name": "the ways back" },
+    "example": { "at": ".web-note", "side": "after", "name": "googlocal" },
+    "loading": { "name": "loading the records" },
+    "search": { "name": "the search" },
+    "privacy": { "name": "what stays private" },
+    "cost": { "name": "what it costs" }
+  }
+}

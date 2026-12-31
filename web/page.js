@@ -18,6 +18,7 @@ if (site.server) {
     server: site.server,
     room: 'site',
     answers: 'box',
+    story: 'story.json',
     gateway: BLOOMWINNOW,
     tab: BLOOMWINNOW.tab,
     protect: ['.web-note'],

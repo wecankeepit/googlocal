@@ -1,0 +1,180 @@
+[
+ {
+  "id": "a001",
+  "date": "2026-09-11",
+  "subject": "human",
+  "text": "The human wants to bring together everything that a large company lets one download about oneself, in a database at home. There it could be searched faster than in the many separate services from which it comes. It doesn’t have to be up to the minute.",
+  "about": [
+   {
+    "project": true
+   },
+   {
+    "part": "loading"
+   }
+  ]
+ },
+ {
+  "id": "a002",
+  "date": "2026-09-11",
+  "subject": "human",
+  "text": "Before they decide how to build it, they would like to see how others have gone about it, and gather a few open projects to learn from.",
+  "about": [
+   {
+    "part": "loading"
+   }
+  ]
+ },
+ {
+  "id": "a003",
+  "date": "2026-09-12",
+  "subject": "human",
+  "text": "Such a collection says a great deal about a person. If it can serve other programs of one’s own one day, so much the better, but in case of doubt everything is to be locked away rather than left open.",
+  "about": [
+   {
+    "part": "privacy"
+   }
+  ]
+ },
+ {
+  "id": "a004",
+  "date": "2026-09-16",
+  "subject": "human",
+  "text": "From years before, they remember how unreliable these downloads are. It helps to take them in small pieces.",
+  "about": [
+   {
+    "part": "loading"
+   }
+  ]
+ },
+ {
+  "id": "a005",
+  "date": "2026-12-22",
+  "subject": "human",
+  "text": "They say what it is all for. It isn’t a backup. They want to find out if a person, with the help of AI, can put their own records in better order than the company that holds them. One should be able to search all of them at once, by words and one day also by meaning.",
+  "about": [
+   {
+    "part": "search"
+   },
+   {
+    "project": true
+   }
+  ]
+ },
+ {
+  "id": "a006",
+  "date": "2026-12-22",
+  "subject": "human",
+  "text": "Many other projects could stand on such a foundation. It shouldn’t be tailored to any one of them.",
+  "about": [
+   {
+    "project": true
+   }
+  ]
+ },
+ {
+  "id": "a007",
+  "date": "2026-12-23",
+  "subject": "human",
+  "text": "For months they have seen nothing of it except small windows that asked for something. What is there, and how much of it? They no longer have a clear picture, and so it needs a face.",
+  "about": [
+   {
+    "part": "sky"
+   },
+   {
+    "part": "kinds"
+   }
+  ]
+ },
+ {
+  "id": "a008",
+  "date": "2026-12-23",
+  "subject": "human",
+  "text": "They picture a single surface that holds all of time, like a map of the earth into which one can descend. It fills whatever window it is given. The outermost view runs from the beginning of the universe to its end, and on the way in one passes through ever smaller spans, each called by its everyday name.",
+  "about": [
+   {
+    "part": "zoom"
+   },
+   {
+    "part": "sky"
+   }
+  ]
+ },
+ {
+  "id": "a009",
+  "date": "2026-12-23",
+  "subject": "human",
+  "text": "Every record is a dot at its own moment. Most of time is empty, and one could easily get lost in it. So the middle of all that has been recorded stays in the center while one moves in or out.",
+  "about": [
+   {
+    "part": "sky"
+   },
+   {
+    "part": "zoom"
+   }
+  ]
+ },
+ {
+  "id": "a010",
+  "date": "2026-12-24",
+  "subject": "human",
+  "text": "In the first version time was divided into boxes. They helped at the beginning, but now they can go. What remains is a black sky with the events as stars, as one sees them from the earth at night, and moving in or out should feel like changing from one telescope to another without a break.",
+  "about": [
+   {
+    "part": "sky"
+   }
+  ]
+ },
+ {
+  "id": "a011",
+  "date": "2026-12-24",
+  "subject": "human",
+  "text": "Words belong only in the line at the bottom, so that nothing disturbs the view.",
+  "about": [
+   {
+    "part": "say"
+   },
+   {
+    "part": "sky"
+   }
+  ]
+ },
+ {
+  "id": "a012",
+  "date": "2026-12-24",
+  "subject": "human",
+  "text": "There should be several ways to move, and each should do one thing. Buttons or the wheel change the scale, and a frame that one draws anywhere leads right there.",
+  "about": [
+   {
+    "part": "frame-move"
+   },
+   {
+    "part": "zoom"
+   }
+  ]
+ },
+ {
+  "id": "a013",
+  "date": "2026-12-24",
+  "subject": "human",
+  "text": "Above all, picking out a single star has to feel more natural than it does.",
+  "about": [
+   {
+    "part": "record"
+   }
+  ]
+ },
+ {
+  "id": "a014",
+  "date": "2026-12-24",
+  "subject": "human",
+  "text": "The stars that belong together are joined by fine lines. Nobody had asked for this. The human is enchanted, and surprised to hear that the AI hadn’t thought of constellations when it drew them.",
+  "about": [
+   {
+    "part": "sky"
+   },
+   {
+    "part": "record"
+   }
+  ]
+ }
+]

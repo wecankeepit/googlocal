@@ -1,4 +1,5 @@
 /** Builds the example site into web/dist. It needs nothing but Node.js: node web/build.mjs */
+import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -22,6 +23,8 @@ writeFileSync(here('dist/index.html'), page
 writeFileSync(here('dist/site.js'), `export default ${JSON.stringify({ server: site.server })};\n`);
 for (const name of ['records.json', 'records.js', 'page.js', 'page.css', 'wikiware']) cpSync(here(name), here(`dist/${name}`), { recursive: true, filter: (file) => !file.endsWith('.d.ts') });
 cpSync(here('site.json'), here('functions/site.json'));
+// How the program and this page came to be, for the question marks beside their parts.
+execFileSync(process.execPath, [here('functions/wikiware/story.js'), here('../annotations.json'), here('story.parts.json'), here('dist/story.json')], { stdio: 'inherit' });
 
 // What the prompt box knows about the records from the start: a line for each, month by month, without the long texts and the kinds that are only numbers or addresses.
 const { streams, records } = JSON.parse(readFileSync(here('records.json'), 'utf8'));
